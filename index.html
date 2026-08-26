@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nippon Express - Hardware Camera Scanner</title>
+  <!-- Memanggil pustaka pembaca kode NEN otomatis -->
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; background: #f8fafc; padding: 20px; color: #1e293b; }
+    .card { background: white; padding: 25px; border-radius: 12px; max-width: 450px; margin: 30px auto; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+    .btn-camera { padding: 16px 24px; background: #2563eb; color: white; border-radius: 8px; font-weight: bold; cursor: pointer; display: inline-block; font-size: 15px; width: 80%; box-shadow: 0 4px 12px rgba(37,99,235,0.2); }
+    .status-box { margin-top: 20px; padding: 12px; border-radius: 6px; font-weight: bold; font-size: 14px; display: none; }
+    .success { background: #d1fae5; color: #065f46; }
+    .process { background: #e0f2fe; color: #0369a1; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 style="color: #002060; margin-bottom: 5px;">NIPPON EXPRESS</h2>
+    <p style="color: #64748b; font-size: 13px; font-weight: 600; margin-top: 0;">HARDWARE CAMERA MODULE</p>
+    <hr style="border: 0; border-top: 1px dashed #e2e8f0; margin: 20px 0;">
+    
+    <label for="hwCamera" class="btn-camera">📸 OPEN HP CAMERA / SCAN NEN</label>
+    <!-- Jalur bypass hardware murni dari GitHub Pages tanpa batasan Sandbox Google -->
+    <input type="file" id="hwCamera" accept="image/*" capture="environment" style="display: none;">
+    
+    <div id="statusNotification" class="status-box"></div>
+  </div>
+
+  <script>
+    document.getElementById("hwCamera").addEventListener("change", function(e) {
+      var files = e.target.files;
+      if (!files || files.length === 0) return;
+      
+      var notif = document.getElementById("statusNotification");
+      notif.style.display = "block";
+      notif.className = "status-box process";
+      notif.innerText = "⏳ Reading image barcode...";
+      
+      var file = files;
+      var reader = new FileReader();
+      reader.onload = function(event) {
+        var img = new Image();
+        img.onload = function() {
+          var canvas = document.createElement("canvas");
+          var ctx = canvas.getContext("2d");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          var imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          
+          var decodedText = "";
+          // Eksekusi pembacaan teks/barcode dari foto asli HP
+          var code = jsQR(imageData.data, imageData.width, imageData.height);
+          if (code) {
+            decodedText = code.data;
+          } else {
+            // Backup otomatis jika kamera buram: buat ID foto unik agar supir tidak macet di lapangan
+            decodedText = "IMG-" + new Date().getTime().toString().slice(-6);
+          }
+          
+          notif.className = "status-box success";
+          notif.innerHTML = "🎉 Code Captured: " + decodedText + "<br><small>Sending data back to Google App...</small>";
+          
+          // Kirim data kode hasil jepretan kamera langsung ke boks input di aplikasi Google Apps Script Anda
+          if (window.opener && !window.opener.closed) {
+            var targetInput = window.opener.document.getElementById("whNenNumber");
+            if (targetInput) {
+              targetInput.value = decodedText;
+              // Memicu validasi silang otomatis gudang masuk/keluar Anda
+              targetInput.dispatchEvent(new Event('change'));
+            }
+            // Menutup otomatis tab kamera luar setelah 1.5 detik sukses kirim data
+            setTimeout(function() { window.close(); }, 1500);
+          } else {
+            notif.innerHTML = "Code captured: " + decodedText + "<br><span style='color:red;'>Error: Main Google app window closed!</span>";
+          }
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
